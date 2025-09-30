@@ -1,0 +1,409 @@
+<!doctype html>
+
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Memoria: Resolución de Conflictos y Manejo de Emociones</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#7dd3fc; --soft:#111827; --glass: rgba(255,255,255,0.05);
+      --green:#34d399; --red:#fb7185; --yellow:#facc15; --font: 'Segoe UI', Roboto, system-ui, -apple-system;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; font-family:var(--font); background:linear-gradient(180deg,#081226 0%, #071022 60%); color:#e6eef8}
+    .app{max-width:1200px; margin:22px auto; padding:20px;}
+    header{display:flex; gap:16px; align-items:center; justify-content:space-between}
+    h1{font-size:20px; margin:0}
+    .controls{display:flex; gap:12px; align-items:center}
+    button,select{background:var(--glass); border:1px solid rgba(255,255,255,0.06); color:inherit; padding:8px 12px; border-radius:10px}
+    button.primary{background:linear-gradient(90deg,var(--accent),#60a5fa); color:#012; font-weight:700}
+    .meta{display:flex; gap:12px; align-items:center}
+    .panel{margin-top:18px; display:grid; grid-template-columns: 1fr 360px; gap:18px}
+    .gameCard{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border-radius:14px; padding:12px; box-shadow: 0 6px 20px rgba(2,6,23,0.6)}
+    #boardWrap{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); padding:10px; border-radius:12px}
+    canvas{width:100%; height:720px; display:block; border-radius:10px; background: radial-gradient(circle at 10% 10%, rgba(125,211,252,0.04), transparent 10%), linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+    .sidebar{display:flex; flex-direction:column; gap:12px}
+    .stat{background:var(--soft); padding:12px; border-radius:10px}
+    .stat h3{margin:0 0 6px 0; font-size:13px}
+    .meter{height:12px; background:#0b1220; border-radius:8px; overflow:hidden}
+    .meter > i{display:block; height:100%}
+    footer{margin-top:18px; text-align:center; color:rgba(230,238,248,0.6)}
+    .credit{font-weight:700; color:var(--accent)}
+    @media (max-width:980px){.panel{grid-template-columns:1fr}} 
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Juego de Memoria — Resolución de Conflictos y Manejo de Emociones</h1>
+        <div style="font-size:13px; color:rgba(230,238,248,0.7)">Combina escenarios con respuestas adecuadas. Modo: <span id="modeBadge">Súper difícil</span></div>
+      </div>
+      <div class="controls">
+        <select id="difficulty">
+          <option value="hard" selected>Súper difícil (36 cartas)</option>
+          <option value="medium">Medio (24 cartas)</option>
+          <option value="easy">Fácil (16 cartas)</option>
+        </select>
+        <button id="startBtn" class="primary">Iniciar / Reiniciar</button>
+        <button id="hintBtn">Pista (penaliza 20s)</button>
+      </div>
+    </header><div class="panel">
+  <div class="gameCard">
+    <div id="boardWrap"><canvas id="board" width="900" height="720"></canvas></div>
+    <div style="display:flex; gap:12px; margin-top:8px; justify-content:space-between; align-items:center">
+      <div style="font-size:13px">Tiempo: <b id="timer">--:--</b></div>
+      <div style="font-size:13px">Vidas: <b id="lives">3</b></div>
+      <div style="font-size:13px">Pares encontrados: <b id="found">0</b>/<span id="totalPairs">0</span></div>
+      <div style="font-size:13px">Puntaje: <b id="score">0</b></div>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="stat">
+      <h3>Instrucciones</h3>
+      <p style="margin:0; font-size:13px; color:rgba(230,238,248,0.8)">Este juego empareja <strong>escenarios</strong> con la <strong>respuesta emocional o estrategia</strong> apropiada. Solo puedes emparejar un escenario con su respuesta exacta. Errores reducen vidas y aumentan la "tensión" (meter).</p>
+    </div>
+
+    <div class="stat">
+      <h3>Controles rápidos</h3>
+      <ul style="margin:0 0 0 18px; padding:0; font-size:13px; color:rgba(230,238,248,0.85)">
+        <li>Click o tap para voltear cartas</li>
+        <li>Pista: revela una pareja por 3s (coste: -20s)</li>
+        <li>El tiempo y las vidas determinan tu puntaje final</li>
+      </ul>
+    </div>
+
+    <div class="stat">
+      <h3>Tensión emocional</h3>
+      <div class="meter" aria-hidden>
+        <i id="angerMeter" style="width:0%; background:linear-gradient(90deg,var(--green),var(--yellow),var(--red))"></i>
+      </div>
+      <div style="font-size:12px; margin-top:8px">Si la tensión llega al 100% pierdes.</div>
+    </div>
+
+    <div class="stat">
+      <h3>Créditos</h3>
+      <div style="font-size:13px">Lic. <span class="credit">Gustavo Rodríguez F.</span></div>
+      <div style="font-size:12px; color:rgba(230,238,248,0.6)">Diseñado para prácticas educativas de resolución de conflictos y manejo emocional.</div>
+    </div>
+
+  </aside>
+</div>
+
+<footer>
+  <small>Versión educativa — No requiere conexión. Hecho con Canvas y Javascript.</small>
+</footer>
+
+  </div><script>
+/* Juego de memoria educativo - código en español y documentado */
+(() => {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('startBtn');
+  const hintBtn = document.getElementById('hintBtn');
+  const difficultySel = document.getElementById('difficulty');
+  const timerEl = document.getElementById('timer');
+  const livesEl = document.getElementById('lives');
+  const foundEl = document.getElementById('found');
+  const totalPairsEl = document.getElementById('totalPairs');
+  const scoreEl = document.getElementById('score');
+  const angerMeter = document.getElementById('angerMeter');
+  const modeBadge = document.getElementById('modeBadge');
+
+  // Pares: cada elemento es {scenario, response}
+  const PAIRS_MASTER = [
+    {s: 'Te interrumpen al hablar', r: 'Respirar y pedir turno'},
+    {s: 'Te critican frente a otros', r: 'Mantener la calma y pedir retroalimentación privada'},
+    {s: 'Alguien toma tu trabajo sin permiso', r: 'Hablar con respeto y aclarar límites'},
+    {s: 'Sentiste injusticia en una nota', r: 'Solicitar explicación con evidencia'},
+    {s: 'Te hacen una broma hiriente', r: 'Comunicar que te incomoda y pedir respeto'},
+    {s: 'Te sientes frustrado con un compañero', r: 'Tomar un descanso y reflexionar'},
+    {s: 'Alguien miente sobre ti', r: 'Buscar pruebas y conversar con calma'},
+    {s: 'Te presionan para algo que no quieres', r: 'Decir no de forma asertiva'},
+    {s: 'Hay un malentendido por mensaje', r: 'Pedir aclaración y evitar asumir'},
+    {s: 'Sientes celos en una relación', r: 'Hablar honestamente sobre emociones'},
+    {s: 'Un proyecto no recibió apoyo', r: 'Proponer soluciones y delegar'},
+    {s: 'Te sientes abrumado por tareas', r: 'Priorizar y pedir ayuda'},
+    {s: 'Alguien comparte un secreto tuyo', r: 'Expresar límites y pedir rectificación'},
+    {s: 'Te comparan negativamente', r: 'Afianzar tus logros y pedir respeto'},
+    {s: 'Discusión que escala a gritos', r: 'Separarse y recomponer diálogo'},
+    {s: 'Recibes un insulto online', r: 'No responder impulsivamente y bloquear/denunciar'},
+    {s: 'Te excluyen de actividades', r: 'Preguntar con calma el porqué y ofrecer inclusión'},
+    {s: 'Hay tensión en el grupo de trabajo', r: 'Facilitar una reunión para escuchar'},
+    {s: 'Te culpan por algo que no hiciste', r: 'Presentar tu versión y pedir mediación'},
+    {s: 'Te sientes inseguro al hablar', r: 'Practicar frases y pedir apoyo'},
+    {s: 'Recibes órdenes contradictorias', r: 'Pedir prioridades al responsable'},
+    {s: 'Alguien te presiona emocionalmente', r: 'Poner límites y buscar apoyo'},
+    {s: 'Te dan feedback negativo sin guía', r: 'Pedir ejemplos y medidas de mejora'},
+    {s: 'Hay rumores en la comunidad', r: 'Fomentar información verificada y diálogo'},
+    {s: 'Sientes ansiedad ante un conflicto', r: 'Respiración profunda y anclaje'},
+    {s: 'Tu propuesta es ignorada', r: 'Solicitar retroalimentación y reiterar puntos clave'},
+    {s: 'Discusión por redes sociales', r: 'Evitar polemizar y dialogar en privado'},
+    {s: 'Un colega toma crédito de tu idea', r: 'Aclarar aportes y pedir reconocimiento'},
+    {s: 'Sientes ira justo antes de hablar', r: 'Contar hasta 10 y usar lenguaje "yo"'}
+  ];
+
+  // Estado del juego
+  let cards = []; // array de cartas
+  let cols = 6; // tablero dinámico
+  let rows = 6;
+  let firstFlip = null;
+  let lock = false;
+  let foundPairs = 0;
+  let totalPairs = 0;
+  let timer = null;
+  let timeLeft = 180; // segundos por defecto
+  let lives = 3;
+  let score = 0;
+  let anger = 0; // 0-100
+
+  function setModeText(){
+    const val = difficultySel.value;
+    if(val==='hard'){modeBadge.textContent='Súper difícil';}
+    else if(val==='medium'){modeBadge.textContent='Medio';}
+    else modeBadge.textContent='Fácil';
+  }
+  difficultySel.addEventListener('change', setModeText);
+  setModeText();
+
+  function makeCards(pairCount){
+    // pick pairCount pairs from master
+    const pool = shuffle([...PAIRS_MASTER]).slice(0,pairCount);
+    const pack = [];
+    pool.forEach((p,idx)=>{
+      // create two cards: scenario and response
+      pack.push({id: `s${idx}`, type: 'scenario', text: p.s, pair: idx});
+      pack.push({id: `r${idx}`, type: 'response', text: p.r, pair: idx});
+    });
+    return shuffle(pack);
+  }
+
+  function shuffle(a){
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+    return a;
+  }
+
+  function configureDifficulty(){
+    const d = difficultySel.value;
+    if(d==='hard'){ totalPairs=18; rows=6; cols=6; timeLeft=240; lives=3 }
+    else if(d==='medium'){ totalPairs=12; rows=4; cols=6; timeLeft=180; lives=4 }
+    else { totalPairs=8; rows=4; cols=4; timeLeft=150; lives=5 }
+    totalPairsEl.textContent = totalPairs;
+  }
+
+  function startGame(){
+    configureDifficulty();
+    cards = makeCards(totalPairs);
+    foundPairs=0; score=0; anger=0; firstFlip=null; lock=false;
+    livesEl.textContent = lives; foundEl.textContent = foundPairs; scoreEl.textContent = score;
+    angerMeter.style.width = anger + '%';
+    // reset timer
+    if(timer) clearInterval(timer);
+    updateTimerDisplay();
+    timer = setInterval(()=>{
+      timeLeft--; updateTimerDisplay();
+      if(timeLeft<=0){endGame(false)}
+    },1000);
+    draw();
+  }
+
+  function updateTimerDisplay(){
+    const m = Math.floor(timeLeft/60); const s = timeLeft%60;
+    timerEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
+
+  function endGame(win){
+    clearInterval(timer);
+    lock=true;
+    setTimeout(()=>{
+      const msg = win? '¡Felicidades! Has resuelto los conflictos.' : 'Juego terminado: tensión o tiempo agotado.';
+      alert(`${msg}\nPuntaje: ${score}\nPares encontrados: ${foundPairs}/${totalPairs}`);
+    },200);
+  }
+
+  // Canvas drawing helpers
+  function draw(){
+    const W = canvas.width; const H = canvas.height;
+    ctx.clearRect(0,0,W,H);
+    // fondo con efecto 'canvas artístico'
+    drawBackground(W,H);
+
+    // compute grid
+    const padding = 18;
+    const gridW = W - padding*2; const gridH = H - padding*2;
+    const cardW = Math.floor(gridW/cols) - 14; const cardH = Math.floor(gridH/rows) - 12;
+    // center grid
+    const startX = padding + (gridW - (cardW+14)*cols + 14)/2;
+    const startY = padding + (gridH - (cardH+12)*rows + 12)/2;
+
+    cards.forEach((c, idx)=>{
+      const col = idx % cols; const row = Math.floor(idx/cols);
+      const x = startX + col*(cardW+14);
+      const y = startY + row*(cardH+12);
+      c._x=x; c._y=y; c._w=cardW; c._h=cardH;
+      drawCard(c);
+    });
+  }
+
+  function drawBackground(W,H){
+    // subtle gradient and shapes
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#071022'); g.addColorStop(1,'#03101a');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    // soft circles
+    for(let i=0;i<6;i++){
+      ctx.beginPath(); ctx.globalAlpha=0.03; ctx.fillStyle='#7dd3fc';
+      ctx.arc( (i+1)*W/7, (i*1.3)%H, 120 + (i*30), 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+
+  function drawCard(card){
+    const { _x:x, _y:y, _w:w, _h:h } = card;
+    // card border & background
+    ctx.save();
+    // shadow
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur=12; ctx.shadowOffsetY=6;
+    // face up or down
+    const isFace = card._face || false;
+    // rounded rect
+    roundRect(ctx,x,y,w,h,10);
+    ctx.clip();
+    ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+    if(isFace){
+      // face: show text and small icon
+      ctx.fillStyle = 'linear-gradient(180deg, rgba(255,255,255,0.02), transparent)';
+      ctx.fillStyle = '#04202b'; ctx.fillRect(x,y,w,h);
+      // title
+      ctx.fillStyle='#e6eef8'; ctx.font='600 12px "Segoe UI"'; wrapText(ctx, (card.type==='scenario'? 'ESCENARIO' : 'RESPUESTA'), x+12, y+22, w-24, 14);
+      // content text box
+      ctx.fillStyle='rgba(255,255,255,0.02)'; ctx.fillRect(x+8,y+34,w-16,h-48);
+      ctx.fillStyle='#cfe9f8'; ctx.font='600 14px/18px "Segoe UI"';
+      wrapText(ctx, card.text, x+14, y+46, w-28, 18);
+    } else {
+      // back of card
+      const grad = ctx.createLinearGradient(x,y,x+w,y+h);
+      grad.addColorStop(0,'#07202a'); grad.addColorStop(1,'#03131a');
+      ctx.fillStyle = grad; ctx.fillRect(x,y,w,h);
+      // pattern
+      for(let i=0;i<6;i++){
+        ctx.globalAlpha=0.06; ctx.fillStyle='#7dd3fc'; ctx.font='700 22px serif';
+        ctx.fillText('⚖', x + 10 + (i*22)% (w-30), y + 24 + (i*28) % (h-40));
+      }
+      ctx.globalAlpha=1;
+    }
+    // border
+    ctx.lineWidth=2; ctx.strokeStyle='rgba(125,211,252,0.08)'; ctx.strokeRect(x+1,y+1,w-2,h-2);
+    ctx.restore();
+  }
+
+  function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r); ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath(); }
+
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = String(text).split(' ');
+    let line = ''; let curY=y; ctx.textBaseline='top'; ctx.fillStyle = ctx.fillStyle || '#fff';
+    for(let n=0;n<words.length;n++){
+      const testLine = line + words[n] + ' ';
+      const metrics = ctx.measureText(testLine);
+      if(metrics.width > maxWidth && n>0){ ctx.fillText(line, x, curY); line = words[n] + ' '; curY += lineHeight; }
+      else { line = testLine; }
+    }
+    ctx.fillText(line, x, curY);
+  }
+
+  // Interaction
+  canvas.addEventListener('click', (ev)=>{
+    if(lock) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) * (canvas.width/rect.width);
+    const y = (ev.clientY - rect.top) * (canvas.height/rect.height);
+    clickAt(x,y);
+  });
+
+  function clickAt(x,y){
+    for(const c of cards){
+      if(x >= c._x && x <= c._x + c._w && y >= c._y && y <= c._y + c._h){
+        handleFlip(c); break;
+      }
+    }
+  }
+
+  function handleFlip(card){
+    if(card._face) return; // already face
+    if(lock) return;
+    card._face = true; draw();
+    if(!firstFlip){ firstFlip = card; return; }
+    // second flip
+    lock = true; setTimeout(()=>{
+      evaluatePair(firstFlip, card);
+      firstFlip = null; lock = false;
+    }, 600);
+  }
+
+  function evaluatePair(a,b){
+    const match = (a.pair === b.pair) && (a.type !== b.type);
+    if(match){
+      foundPairs++; score += 200 + Math.max(0, timeLeft);
+      // remove interaction
+      a._matched = b._matched = true;
+      // visually keep face up
+      a._face = b._face = true;
+      foundEl.textContent = foundPairs;
+      scoreEl.textContent = score;
+      if(foundPairs === totalPairs){ endGame(true); }
+    } else {
+      // mismatch: penalize
+      lives--; livesEl.textContent = lives;
+      anger = Math.min(100, anger + 8 + Math.floor(Math.random()*8));
+      angerMeter.style.width = anger + '%';
+      // flip back after short delay
+      setTimeout(()=>{ a._face=false; b._face=false; draw(); }, 700);
+      // time penalty
+      timeLeft = Math.max(0, timeLeft - 8);
+      updateTimerDisplay();
+      score = Math.max(0, score - 80);
+      scoreEl.textContent = score;
+      if(lives <= 0 || anger >= 100) { endGame(false); }
+    }
+    draw();
+  }
+
+  // Pista: revela una pareja por 3 seg, penaliza tiempo
+  hintBtn.addEventListener('click', ()=>{
+    if(lock) return; timeLeft = Math.max(0, timeLeft - 20); updateTimerDisplay();
+    // find an unmatched pair
+    const rem = cards.filter(c=>!c._matched);
+    if(rem.length<2) return;
+    // pick a pair id that is not matched
+    const pairs = {};
+    rem.forEach(c=>{ pairs[c.pair] = (pairs[c.pair]||0) + 1 });
+    const pairIds = Object.keys(pairs);
+    const pid = pairIds[Math.floor(Math.random()*pairIds.length)];
+    const reveal = rem.filter(c=>c.pair==pid);
+    reveal.forEach(c=>c._face=true);
+    draw();
+    lock=true; setTimeout(()=>{ reveal.forEach(c=>{ if(!c._matched) c._face=false }); lock=false; draw(); },3000);
+  });
+
+  // start button
+  startBtn.addEventListener('click', ()=>{
+    // re-init board size
+    configureDifficulty();
+    startGame();
+  });
+
+  // initialize default
+  (function init(){
+    // set canvas actual pixel ratio for crispness
+    const ratio = window.devicePixelRatio || 1; canvas.width = Math.floor(900 * ratio); canvas.height = Math.floor(720 * ratio); canvas.style.width='100%'; canvas.style.height='720px'; ctx.setTransform(ratio,0,0,ratio,0,0);
+    // start automatically
+    startGame();
+    // redraw on resize
+    window.addEventListener('resize', ()=>{ draw(); });
+  })();
+
+})();
+</script></body>
+</html>
